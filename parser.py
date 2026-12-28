@@ -8,6 +8,8 @@ GROUP_NAME = "1 МНЭО 01-26"
 SCHEDULE_URL = "https://mail.ru"
 CHANGES_URL = "https://mail.ru"
 
+
+
 def download_latest_docx(page, folder_url, save_name):
     page.goto(folder_url, wait_until="networkidle")
     page.wait_for_timeout(4000) # Ждём полной прогрузки интерфейса Облака
