@@ -8,27 +8,31 @@ GROUP_NAME = "1 МНЭО 01-26"
 SCHEDULE_URL = "https://mail.ru"
 CHANGES_URL = "https://mail.ru"
 
-
-
 def download_latest_docx(page, folder_url, save_name):
-    page.goto(folder_url, wait_until="networkidle")
-    page.wait_for_timeout(4000) # Ждём полной прогрузки интерфейса Облака
-    
-    # Ищем все элементы файлов .docx на странице
-    files = page.locator("text=.docx").all()
-    if not files:
+    try:
+        # Используем domcontentloaded вместо networkidle, чтобы не ждать фоновую рекламу
+        page.goto(folder_url, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(5000) # Ждём 5 секунд, пока прорисуется список файлов
+        
+        # Ищем все элементы файлов .docx на странице
+        files = page.locator("text=.docx").all()
+        if not files:
+            print(f"Файлы .docx не найдены по ссылке {folder_url}")
+            return None
+        
+        # Кликаем по последнему файлу в списке
+        files[-1].click()
+        page.wait_for_timeout(3000)
+        
+        # Нажимаем кнопку "Скачать" в открывшемся предпросмотре
+        with page.expect_download(timeout=30000) as download_info:
+            page.locator("text=Скачать").first.click()
+        download = download_info.value
+        download.save_as(save_name)
+        return save_name
+    except Exception as e:
+        print(f"Ошибка при скачивании {save_name}: {e}")
         return None
-    
-    # Кликаем по последнему файлу в списке
-    files[-1].click()
-    page.wait_for_timeout(2500)
-    
-    # Нажимаем кнопку "Скачать" в открывшемся предпросмотре
-    with page.expect_download() as download_info:
-        page.locator("text=Скачать").first.click()
-    download = download_info.value
-    download.save_as(save_name)
-    return save_name
 
 def parse_docx_for_group(file_path, group):
     if not file_path or not os.path.exists(file_path):
@@ -50,7 +54,10 @@ def parse_docx_for_group(file_path, group):
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(accept_downloads=True)
+        context = browser.new_context(
+            accept_downloads=True,
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        )
         page = context.new_page()
         
         sched_file = download_latest_docx(page, SCHEDULE_URL, "schedule.docx")
